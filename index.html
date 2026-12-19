@@ -317,7 +317,6 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
   background-position: calc(100% - 17px) 55%, calc(100% - 12px) 55%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
 .optsel.err { border-color: var(--err); box-shadow: 0 0 0 1px var(--err); }
-.exbar { background: #FFF1C2; color: #5A4500; text-align: center; font-size: 16px; padding: 6px 12px; }
 .d-extra { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 12px; }
 .d-extra[hidden] { display: none; }
 .disp { display: flex; gap: 12px; align-items: flex-start; background: color-mix(in srgb, var(--band) 45%, var(--bg)); border: 1px solid var(--band-line); padding: 12px 14px; font-size: 18px; line-height: 1.4; }
@@ -364,12 +363,18 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
   .pd-grid { max-width: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; }
   .pdpic { aspect-ratio: auto; height: calc(100vh - 170px); }
 }
+.srow2.dsc { border-top: 0; color: var(--accent); }
+.pd-thumbs { display: flex; gap: 8px; margin-top: 10px; overflow-x: auto; scrollbar-width: none; }
+.pd-thumbs::-webkit-scrollbar { display: none; }
+.pd-th { flex: none; width: 64px; height: 80px; padding: 0; border: 1px solid var(--line); background: var(--surface); position: relative; cursor: pointer; }
+.pd-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pd-th.on { border: 2px solid var(--fg); }
+.pd-desc h3 { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; font-weight: 500; margin: 0 0 6px; }
+.pd-desc p { font-size: 18px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
 <body>
-
-<p class="exbar" id="exbar" hidden>Precios provisorios: falta confirmar el margen de ganancia.</p>
 
 <header class="top" id="top">
   <div class="wrap">
@@ -475,29 +480,23 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 <script>
 /* ====== CONFIGURACION DE LA TIENDA ====== */
 var TIENDA = "Luma Accesorios";
-var WHATSAPP = "5491100000000";            /* tu numero con codigo de pais, sin + ni espacios */
+var WHATSAPP = "5491138232061";            /* tu numero con codigo de pais, sin + ni espacios */
 var PAGE = 24;
-var MIN_COMPRA = 50000;                    /* compra minima (solo productos) */
-var MENSAJERIA_PRECIO = 8000;              /* >>> PRECIO DE EJEMPLO, cambialo */
-var PUNTO_PRECIO = 5000;
-var ALIAS = "TU.ALIAS.ACA";                /* >>> alias para transferencias */
-var MP_LINK = "https://www.mercadopago.com.ar/"; /* >>> tu link de pago de Mercado Pago */
+var DESC_MIN = 50000;                     /* compra a partir de la cual hay descuento (solo productos) */
+var DESC_PCT = 10;                         /* porcentaje de descuento */
+var ALIAS = "carosmiceli83";             /* alias para transferencias */
+var MP_LINK = "https://link.mercadopago.com.ar/carosmiceli83"; /* link de cobro de Mercado Pago */
 var LOCAL = {                              /* >>> COMPLETAR: direccion y horario de tu local */
   nombre: "Particular (local)",
   direccion: "",
   horario: ""
 };
-var PUNTOS = [
-  { id: "punto-0", lugar: "Av. Corrientes y Av. Scalabrini Ortiz", barrio: "Villa Crespo", horario: "10:00 a 12:30" },
-  { id: "punto-1", lugar: "Av. Congreso y Av. Cabildo", barrio: "Belgrano", horario: "13:00 a 15:30" }
-];
 
 /* ====== CATALOGO (cargado desde la lista de Black Lobba) ====== */
 var USAR_FOTOS = true;
 var IMG_BASE = "https://acdn-us.mitiendanube.com/stores/001/804/181/products/";
 var FOTO_TAMANO = "-480-0.webp";
 var GL = "#E2A3B6";
-var PRECIOS_DE_EJEMPLO = true; /* >>> poner en false cuando confirmes los precios de venta */
 /* >>> PRECIOS DE EJEMPLO por categoria y tipo. Cambialos por los tuyos. */
 var PRECIOS = {
   "aros|Acero quirúrgico": 9800, "aros|Fantasía": 5900,
@@ -526,7 +525,7 @@ var PRODUCTS = DATA.map(function (r, i) {
   var price = PRECIO_ESPECIAL[r[7]] || r[8] || PRECIOS[c.id + "|" + g] || PRECIOS[c.id] || 0;
   return { id: i + 1, cat: c.id, ci: ci, group: g, gi: Math.max(0, c.gorder.indexOf(g)), name: r[2], price: price, rank: i,
     isNew: !!(r[4] & 1), best: !!(r[4] & 2), img: r[3] ? IMG_BASE + r[3] + FOTO_TAMANO : "",
-    optLabel: r[5], opts: r[6] ? r[6].split(",") : null, slug: r[7], mat: r[9] || "", color: r[10] || "" };
+    optLabel: r[5], opts: r[6] ? r[6].split(",") : null, slug: r[7], mat: r[9] || "", color: r[10] || "", desc: r[11] || "", fotos: r[12] || [], file: r[3] };
 });
 CATS.forEach(function (c) {
   c.groups = c.gorder.filter(function (g) { return PRODUCTS.some(function (p) { return p.cat === c.id && p.group === g; }); }).map(function (g) { return { g: g }; });
@@ -586,25 +585,22 @@ try { var saved = JSON.parse(localStorage.getItem("luma-cart3") || "{}"); Object
 function saveCart() { try { localStorage.setItem("luma-cart3", JSON.stringify(cart)); } catch (e) {} }
 
 var ship = { cp: null, method: null, open: false, editing: false, attempt: false, cpErr: "", minErr: false };
-var co = { step: 2, detailsOpen: false, orderId: "", d: { email: "", news: false, pais: "Argentina", dni: "", nombre: "", apellido: "", tel: "", otra: false, rNombre: "", rApellido: "", dir: "", piso: "", loc: "", ref: "", nota: "", pago: null } };
+var co = { step: 2, detailsOpen: false, orderId: "", d: { email: "", news: false, pais: "Argentina", dni: "", nombre: "", apellido: "", tel: "", otra: false, rNombre: "", rApellido: "", dir: "", piso: "", loc: "", ref: "", nota: "", pago: "transferencia" } };
 
 /* ====== ENVIO: OPCIONES Y PRECIOS ====== */
 function inBA(cp) { var n = parseInt(cp, 10); return n >= 1000 && n <= 1999; }
 function shipOpt(v) {
-  if (v === "mensajeria") return { id: v, kind: "mensajeria", title: "Mensajería a domicilio", detail: "En auto, CABA y GBA", price: MENSAJERIA_PRECIO };
-  if (v === "local") return { id: v, kind: "local", title: LOCAL.nombre, detail: [LOCAL.direccion, LOCAL.horario].filter(Boolean).join(" · "), price: 0 };
-  for (var i = 0; i < PUNTOS.length; i++) {
-    if (PUNTOS[i].id === v) return { id: v, kind: "punto", title: "Punto de retiro", detail: PUNTOS[i].lugar + " (" + PUNTOS[i].barrio + ") · " + PUNTOS[i].horario, price: PUNTO_PRECIO };
-  }
+  if (v === "mensajeria") return { id: v, kind: "mensajeria", title: "Mensajería a domicilio", detail: "En auto, CABA y GBA" };
+  if (v === "local") return { id: v, kind: "local", title: LOCAL.nombre, detail: [LOCAL.direccion, LOCAL.horario].filter(Boolean).join(" · ") };
   return null;
 }
-function shipPrice() { var o = shipOpt(ship.method); return o ? o.price : 0; }
 function isDelivery() { return ship.method === "mensajeria"; }
 
 function cartItems() { return Object.keys(cart).filter(function (k) { return BYID[k.split("|")[0]]; }).map(function (k) { var a = k.split("|"); return { k: k, p: BYID[a[0]], opt: a[1] || "", q: cart[k] }; }); }
 function cartCount() { return cartItems().reduce(function (s, i) { return s + i.q; }, 0); }
 function subtotal() { return cartItems().reduce(function (s, i) { return s + i.q * i.p.price; }, 0); }
-function total() { return subtotal() + shipPrice(); }
+function discount() { var s = subtotal(); return s >= DESC_MIN ? Math.round(s * DESC_PCT / 100) : 0; }
+function total() { return subtotal() - discount(); }
 
 function optHTML(ctx, v, title, sub, priceHTML, sel) {
   return '<label class="opt' + (sel ? " sel" : "") + '"><input type="radio" name="ship-' + ctx + '" value="' + v + '"' + (sel ? " checked" : "") + '><span class="rb"></span>' +
@@ -620,18 +616,14 @@ function shipHTML(ctx) {
   var h = '<p class="cpline">Entregas para el CP: <b>' + esc(ship.cp) + '</b>. <button type="button" class="lnk" data-cpchange>Cambiar CP</button></p>';
   h += '<h3 class="sh">Envío a domicilio</h3>';
   if (inBA(ship.cp)) {
-    h += optHTML(ctx, "mensajeria", "Mensajería", "En auto, CABA y GBA. Coordinamos día y franja horaria por WhatsApp.", money(MENSAJERIA_PRECIO), ship.method === "mensajeria");
+    h += optHTML(ctx, "mensajeria", "Mensajería", "En auto, CABA y GBA. El precio y el día de entrega se acuerdan por WhatsApp.", "", ship.method === "mensajeria");
   } else {
-    h += '<p class="note">Por ahora la mensajería llega solo a CABA y GBA. Podés retirar tu pedido en el local o en un punto de retiro.</p>';
+    h += '<p class="note">Por ahora la mensajería llega solo a CABA y GBA. Podés retirar tu pedido en el local.</p>';
   }
   h += '<h3 class="sh">Retirar por</h3>';
   var loc = shipOpt("local");
-  h += optHTML(ctx, "local", esc(loc.title), loc.detail ? esc(loc.detail) : '<span class="pend">Dirección y horario a definir</span>', "Gratis", ship.method === "local");
-  h += '<div class="grp"><div class="gh"><b style="font-weight:500">Puntos de retiro</b><span>' + money(PUNTO_PRECIO) + "</span></div>";
-  PUNTOS.forEach(function (p) {
-    h += optHTML(ctx, p.id, esc(p.lugar), esc(p.barrio) + " · " + esc(p.horario), "", ship.method === p.id);
-  });
-  h += "</div>";
+  h += optHTML(ctx, "local", esc(loc.title), loc.detail ? esc(loc.detail) : '<span class="pend">Dirección y horario a definir</span>', "", ship.method === "local");
+  h += '<p class="hint">Los precios de envío se acuerdan por WhatsApp.</p>';
   return h;
 }
 
@@ -645,7 +637,7 @@ function renderMenu() {
   h += '</div><div class="minfo"><h3>Envíos y retiros</h3>' +
     "<p>Acordar entrega por WhatsApp.</p>" +
     "<p>" + DESPACHO + ".</p>" +
-    "<p>Compra mínima " + money(MIN_COMPRA) + ".</p>" +
+    "<p>Con la compra mínima de " + money(DESC_MIN) + " el " + DESC_PCT + "% de descuento.</p>" +
     '<p style="padding-top:8px"><a href="https://wa.me/' + WHATSAPP + '" target="_blank" rel="noopener">Escribinos por WhatsApp</a></p></div>';
   $("menu-body").innerHTML = h;
 }
@@ -738,13 +730,26 @@ function pdHTML(p) {
   if (p.mat && p.mat !== p.group) rows.push(["Material", p.mat]);
   if (p.color) rows.push(["Color", p.color]);
   if (p.opts) rows.push([p.optLabel === "Letra" ? "Letras" : "Talles", p.optLabel === "Letra" ? p.opts[0] + " a " + p.opts[p.opts.length - 1] : p.opts.join(", ")]);
-  return '<div class="pd-media"><div class="pic pdpic">' + tagHTML(p) + glyph(p, GL) + picImg(p, true) + "</div></div>" +
+  var list = [p.file].concat(p.fotos).filter(Boolean), thumbs = "";
+  if (list.length > 1) {
+    thumbs = '<div class="pd-thumbs">' + list.map(function (f, i) {
+      return '<button type="button" class="pd-th' + (i === 0 ? " on" : "") + '" data-pdimg="' + IMG_BASE + f + '-1024-1024.webp" aria-label="Ver foto ' + (i + 1) + '"><img data-foto="1" src="' + IMG_BASE + f + '-240-0.webp" alt="" loading="lazy" referrerpolicy="no-referrer"></button>';
+    }).join("") + "</div>";
+  }
+  return '<div class="pd-media"><div class="pic pdpic">' + tagHTML(p) + glyph(p, GL) + picImg(p, true) + "</div>" + thumbs + "</div>" +
     '<div class="pd-info"><p class="pd-crumb">' + esc(CATS[p.ci].label) + (p.group ? " · " + esc(p.group) : "") + "</p>" +
     '<h2 class="pd-name">' + esc(p.name) + "</h2>" +
     '<p class="pd-price">' + money(p.price) + "</p>" +
     (p.opts ? optSelect(p, "pd-sel") : "") +
+    (p.desc ? '<div class="pd-desc"><h3>Descripción</h3><p>' + esc(p.desc) + "</p></div>" : "") +
     '<dl class="pd-dl">' + rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl>" +
     dispHTML() + "</div>";
+}
+function setPdImg(url, btn) {
+  var box = document.querySelector(".pdpic"), im = box.querySelector("img[data-foto]");
+  if (!im) { im = document.createElement("img"); im.setAttribute("data-foto", "1"); im.setAttribute("referrerpolicy", "no-referrer"); im.alt = ""; box.appendChild(im); }
+  im.src = url;
+  Array.prototype.forEach.call(document.querySelectorAll(".pd-th"), function (b) { b.classList.toggle("on", b === btn); });
 }
 function renderDetailFoot() {
   var p = BYID[pdId]; if (!p) return;
@@ -820,12 +825,13 @@ function renderItems() {
       '<div class="lb"><div class="qty"><button type="button" data-dec="' + esc(i.k) + '" aria-label="Quitar uno">&minus;</button><span>' + i.q + '</span><button type="button" data-inc="' + esc(i.k) + '" aria-label="Agregar uno">+</button></div>' +
       '<span class="lp">' + money(i.q * p.price) + "</span></div></div></div>";
   }).join("") +
-    '<div class="srow2"><span>Subtotal <small>(sin envío)</small> :</span><b>' + money(subtotal()) + "</b></div>";
+    '<div class="srow2"><span>Subtotal <small>(sin envío)</small> :</span><b>' + money(subtotal()) + "</b></div>" +
+    (discount() ? '<div class="srow2 dsc"><span>Descuento ' + DESC_PCT + '%:</span><b>− ' + money(discount()) + "</b></div>" : "");
 }
 
 function renderShipPanel() {
   var o = shipOpt(ship.method);
-  var sub = o ? o.title + (o.kind === "punto" ? "" : "") + " · " + (o.price ? money(o.price) : "Gratis") : "";
+  var sub = o ? o.title : "";
   var h = '<button class="shiptog" type="button" data-shiptog aria-expanded="' + ship.open + '">' + ICON_TRUCK +
     '<span class="tx"><span>Medios de envío</span>' + (sub && !ship.open ? "<small>" + esc(sub) + "</small>" : "") + "</span>" +
     '<span class="pm" aria-hidden="true">' + (ship.open ? "&minus;" : "+") + "</span></button>";
@@ -842,15 +848,14 @@ function renderFoot() {
     $("d-foot").innerHTML = '<button class="btn ghost" type="button" id="keep">Seguir mirando</button>';
     return;
   }
-  var sub = subtotal(), ok = sub >= MIN_COMPRA;
-  var pct = Math.min(100, Math.round(sub / MIN_COMPRA * 100));
-  var o = shipOpt(ship.method);
+  var sub = subtotal(), ok = sub >= DESC_MIN, dsc = discount();
+  var pct = Math.min(100, Math.round(sub / DESC_MIN * 100));
   $("d-extra").innerHTML =
-    '<p class="hint">' + (o ? "El total incluye el envío: " + esc(o.title) + " " + (o.price ? money(o.price) : "(gratis)") : "El total no incluye envío. Elegí un medio de envío para ver el total final.") + "</p>" +
-    '<div class="minbox' + (!ok && ship.minErr ? " bad" : "") + '"><span>' + (ok ? "¡Listo! Alcanzaste la compra mínima" : "Te faltan " + money(MIN_COMPRA - sub) + " para la compra mínima de " + money(MIN_COMPRA)) + '</span><div class="bar2"><i style="width:' + pct + '%"></i></div></div>';
+    '<p class="hint">El envío se acuerda por WhatsApp y no está incluido en el total.</p>' +
+    '<div class="minbox"><span>' + (ok ? "¡Listo! Tenés " + DESC_PCT + "% de descuento (" + money(dsc) + ")" : "Te faltan " + money(DESC_MIN - sub) + " para el " + DESC_PCT + "% de descuento") + '</span><div class="bar2"><i style="width:' + pct + '%"></i></div></div>';
   $("d-foot").innerHTML =
     '<div class="total"><span>Total:</span><b>' + money(total()) + "</b></div>" +
-    '<button class="btn dark" type="button" id="start" aria-disabled="' + (!ok) + '">Iniciar compra</button>' +
+    '<button class="btn dark" type="button" id="start">Iniciar compra</button>' +
     '<button class="lnk center" type="button" id="keep">Ver más productos</button>';
 }
 
@@ -923,7 +928,8 @@ function renderSummary() {
   var items = cartItems(), o = shipOpt(ship.method);
   var body = items.map(function (i) { return '<div class="sl"><span>' + i.q + " × " + esc(i.p.name) + (i.opt ? " · " + esc(i.p.optLabel) + " " + esc(i.opt) : "") + "</span><span>" + money(i.q * i.p.price) + "</span></div>"; }).join("") +
     '<div class="sl"><span>Subtotal</span><span>' + money(subtotal()) + "</span></div>" +
-    '<div class="sl"><span>Envío' + (o ? " · " + esc(o.title) : "") + "</span><span>" + (o ? (o.price ? money(o.price) : "Gratis") : "A elegir") + "</span></div>" +
+    (discount() ? '<div class="sl"><span>Descuento ' + DESC_PCT + '%</span><span>− ' + money(discount()) + "</span></div>" : "") +
+    '<div class="sl"><span>Envío' + (o ? " · " + esc(o.title) : "") + "</span><span>A acordar por WhatsApp</span></div>" +
     '<div class="sl t"><span>Total</span><span>' + money(total()) + "</span></div>";
   $("co-sum").innerHTML = '<button class="sumtog" type="button" id="sumtog" aria-expanded="' + co.detailsOpen + '"><u>' + ICON_DOWN + "Ver detalles de mi compra</u><b>" + money(total()) + "</b></button>" +
     (co.detailsOpen ? '<div class="sumbody">' + body + "</div>" : "");
@@ -935,18 +941,16 @@ function renderCoShip() {
 
 function step2HTML() {
   var d = co.d, h = "";
-  h += '<h2 class="cs">Datos de contacto</h2>' + fld("email", "E-mail", { type: "email", ac: "email", im: "email" });
+  h += '<h2 class="cs">Datos de contacto</h2>' +
+    fld("nombre", "Nombre", { ac: "given-name" }) + fld("apellido", "Apellido", { ac: "family-name" }) +
+    fld("email", "Correo electrónico", { type: "email", ac: "email", im: "email" }) +
+    fld("tel", "Teléfono", { type: "tel", ac: "tel", im: "tel" }) + fld("dni", "DNI", { im: "numeric" });
   h += '<label class="chk"><input type="checkbox" data-k="news"' + (d.news ? " checked" : "") + "><span>Quiero recibir ofertas y novedades por e-mail</span></label>";
   h += '<h2 class="cs">Entrega</h2><div id="co-ship" data-ship="co"></div><p class="msg" id="m-ship" hidden>Elegí cómo querés recibir tu pedido.</p>' + dispHTML();
   h += '<div id="addr" hidden><h3 class="cs2">Dirección de entrega</h3>' +
     '<div style="display:flex;flex-direction:column;gap:12px;margin-top:10px">' +
     fld("dir", "Calle y número", { ac: "street-address" }) + fld("piso", "Piso o depto (opcional)", { opt: true }) +
     fld("loc", "Localidad o barrio", { ac: "address-level2" }) + fld("ref", "Referencias (opcional)", { opt: true }) + "</div></div>";
-  h += '<h2 class="cs">Datos de facturación</h2>' +
-    '<div class="fw"><label class="f" for="f-pais"><span>País</span><select id="f-pais" data-k="pais"><option>Argentina</option></select></label></div>' +
-    fld("dni", "DNI o CUIT", { im: "numeric" });
-  h += '<h3 class="cs2">Persona que pagará el pedido</h3>' +
-    fld("nombre", "Nombre", { ac: "given-name" }) + fld("apellido", "Apellido", { ac: "family-name" }) + fld("tel", "Teléfono", { type: "tel", ac: "tel", im: "tel" });
   h += '<label class="chk"><input type="checkbox" data-k="otra" id="otra-chk"' + (d.otra ? " checked" : "") + '><span id="otra-lbl"></span></label>';
   h += '<div id="otra-box" hidden><h3 class="cs2" id="otra-h"></h3><div style="display:flex;flex-direction:column;gap:12px;margin-top:10px">' + fld("rNombre", "Nombre") + fld("rApellido", "Apellido") + "</div></div>";
   h += '<button class="btn dark" id="to-pay" type="button" style="margin-top:8px">Continuar con el pago</button>';
@@ -974,7 +978,7 @@ function validate() {
   var FILL = "Este campo debería estar completo";
   chk("email", /^\S+@\S+\.\S+$/.test(d.email.trim()), d.email.trim() ? "Ingresá un e-mail válido" : FILL);
   var dn = d.dni.replace(/[.\-\s]/g, "");
-  chk("dni", /^\d{7,11}$/.test(dn), dn ? "Ingresá un DNI o CUIT válido, solo números" : FILL);
+  chk("dni", /^\d{7,8}$/.test(dn), dn ? "Ingresá un DNI válido, solo números" : FILL);
   chk("nombre", filled(d.nombre), FILL); chk("apellido", filled(d.apellido), FILL);
   chk("tel", d.tel.replace(/\D/g, "").length >= 8, d.tel.trim() ? "Ingresá un teléfono válido" : FILL);
   if (isDelivery()) { chk("dir", filled(d.dir), FILL); chk("loc", filled(d.loc), FILL); }
@@ -996,37 +1000,25 @@ function shipLabel() {
   var d = co.d, t = o.title;
   if (o.kind === "mensajeria") t += " · " + [d.dir, d.piso, d.loc].filter(function (x) { return String(x).trim(); }).join(", ") + " (CP " + ship.cp + ")";
   else if (o.detail) t += " · " + o.detail;
-  return t + " · " + (o.price ? money(o.price) : "Gratis");
+  return t;
 }
 
 function step3HTML() {
   var d = co.d, del = isDelivery();
   function row(t, p, key) { return '<div class="srow"><div><b>' + t + "</b><p>" + p + '</p></div><button class="lnk" type="button" data-edit="' + key + '">Cambiar</button></div>'; }
-  return row("Contacto", esc(d.email), "email") +
+  return row("Contacto", esc((d.nombre + " " + d.apellido).trim()) + " · " + esc(d.email) + " · " + esc(d.tel) + " · DNI " + esc(d.dni), "nombre") +
     row("Entrega", esc(shipLabel()), "ship") +
-    row("Datos de facturación", esc((d.nombre + " " + d.apellido).trim()) + " · " + esc(d.dni) + " · " + esc(d.tel), "dni") +
     row("Persona que " + (del ? "recibe" : "retira") + " el pedido", esc(who()), "who") +
     '<div class="srow"><div><b>Notas de pedido</b><p id="note-p">' + esc(d.nota) + '</p></div><button class="lnk" type="button" id="note-btn">' + (d.nota ? "Editar" : "Agregar") + "</button></div>" +
-    '<h2 class="cs">Medio de pago</h2><div id="pay-region"></div><p class="msg" id="m-pay" hidden>Elegí un medio de pago.</p>' +
+    '<h2 class="cs">Medio de pago</h2><div id="pay-region"></div>' +
     dispHTML() + '<button class="btn dark" id="place" type="button" style="margin-top:8px">Realizar pedido</button>';
 }
 
 function renderPayRegion() {
-  var t = money(total()), sel = co.d.pago;
-  function payRow(id, title) {
-    return '<button type="button" class="pay' + (sel === id ? " sel" : "") + '" data-pay="' + id + '" aria-pressed="' + (sel === id) + '"><span class="pi">$</span><span class="pt">' + title + '<em class="badge">Pagás ' + t + "</em></span>" + ICON_CHEV + "</button>";
-  }
-  var h = payRow("transferencia", "Transferencia o depósito bancario");
-  if (sel === "transferencia") {
-    h += '<div class="paybox"><div><p class="pl">Alias</p><div class="alias"><span id="alias-v">' + esc(ALIAS) + '</span><button type="button" class="btn ghost sm" data-copy>Copiar</button></div></div>' +
-      '<a class="btn mp" href="' + esc(MP_LINK) + '" target="_blank" rel="noopener">Pagar con Mercado Pago</a>' +
-      '<p class="hint">Pagá con el alias desde tu banco o con Mercado Pago. Después tocá Realizar pedido y mandanos el comprobante por WhatsApp.</p></div>';
-  }
-  h += '<div style="height:10px"></div>' + payRow("efectivo", "Efectivo");
-  if (sel === "efectivo") {
-    h += '<div class="paybox"><p class="hint" style="font-size:18px;color:var(--fg)">Pagás en efectivo al ' + (isDelivery() ? "recibir" : "retirar") + " tu pedido.</p></div>";
-  }
-  $("pay-region").innerHTML = h;
+  $("pay-region").innerHTML = '<div class="pay sel" style="cursor:default"><span class="pi">$</span><span class="pt">Transferencia o depósito bancario<em class="badge">Pagás ' + money(total()) + "</em></span><span></span></div>" +
+    '<div class="paybox"><div><p class="pl">Alias</p><div class="alias"><span id="alias-v">' + esc(ALIAS) + '</span><button type="button" class="btn ghost sm" data-copy>Copiar</button></div></div>' +
+    '<a class="btn mp" href="' + esc(MP_LINK) + '" target="_blank" rel="noopener">Pagar con Mercado Pago</a>' +
+    '<p class="hint">Pagá con el alias desde tu banco o desde Mercado Pago. Después tocá Realizar pedido y mandanos el comprobante por WhatsApp.</p></div>';
 }
 
 function copyAlias(btn) {
@@ -1043,13 +1035,15 @@ function orderText() {
   var d = co.d, o = shipOpt(ship.method), L = [];
   L.push("Hola! Quiero confirmar este pedido en " + TIENDA + ".", "Pedido: " + co.orderId, "", "PRODUCTOS");
   cartItems().forEach(function (i) { L.push(i.q + " x " + i.p.name + (i.p.group || i.opt ? " (" + [i.p.group, i.opt ? i.p.optLabel + " " + i.opt : ""].filter(Boolean).join(", ") + ")" : "") + " - " + money(i.q * i.p.price)); });
-  L.push("", "Subtotal: " + money(subtotal()), "Entrega: " + shipLabel(), "TOTAL: " + money(total()), "",
-    "Pago: " + (d.pago === "transferencia" ? "Transferencia o depósito bancario (alias " + ALIAS + ")" : "Efectivo"), "",
-    "DATOS", "Nombre: " + (d.nombre + " " + d.apellido).trim(), "Teléfono: " + d.tel, "E-mail: " + d.email, "DNI o CUIT: " + d.dni);
+  L.push("", "Subtotal: " + money(subtotal()));
+  if (discount()) L.push("Descuento " + DESC_PCT + "%: -" + money(discount()));
+  L.push("Entrega: " + shipLabel() + " (precio a acordar por WhatsApp)", "TOTAL: " + money(total()) + " (sin envío)", "",
+    "Pago: Transferencia (alias " + ALIAS + ")", "",
+    "DATOS", "Nombre: " + (d.nombre + " " + d.apellido).trim(), "Teléfono: " + d.tel, "E-mail: " + d.email, "DNI: " + d.dni);
   L.push((isDelivery() ? "Recibe: " : "Retira: ") + who());
   if (isDelivery() && d.ref.trim()) L.push("Referencias: " + d.ref.trim());
   if (d.nota.trim()) L.push("", "Nota: " + d.nota.trim());
-  if (d.pago === "transferencia") L.push("", "Te mando el comprobante de pago por acá.");
+  L.push("", "Te mando el comprobante de pago por acá.");
   return L.join("\n");
 }
 function waURL() { return "https://wa.me/" + WHATSAPP + "?text=" + encodeURIComponent(orderText()); }
@@ -1058,11 +1052,12 @@ function step4HTML() {
   var d = co.d;
   return '<h2 class="done-h">Tu pedido está armado</h2>' +
     '<p>Número de pedido: <b>' + esc(co.orderId) + "</b></p>" +
-    "<p>Falta un último paso: mandanos el pedido por WhatsApp para que lo confirmemos con vos." + (d.pago === "transferencia" ? " Acordate de adjuntar el comprobante de pago." : "") + "</p>" +
+    "<p>Falta un último paso: mandanos el pedido por WhatsApp para que lo confirmemos con vos." + " Acordate de adjuntar el comprobante de pago." + "</p>" +
     dispHTML() + '<div class="sumcard"><div class="sl"><span>Productos</span><span>' + cartCount() + "</span></div>" +
     '<div class="sl"><span>Entrega</span><span style="text-align:right">' + esc(shipOpt(ship.method).title) + "</span></div>" +
-    '<div class="sl"><span>Pago</span><span>' + (d.pago === "transferencia" ? "Transferencia" : "Efectivo") + "</span></div>" +
-    '<div class="sl t"><span>Total</span><span>' + money(total()) + "</span></div></div>" +
+    '<div class="sl"><span>Pago</span><span>Transferencia</span></div>' +
+    (discount() ? '<div class="sl"><span>Descuento ' + DESC_PCT + '%</span><span>− ' + money(discount()) + "</span></div>" : "") +
+    '<div class="sl t"><span>Total (sin envío)</span><span>' + money(total()) + "</span></div></div>" +
     '<a class="btn" id="wa-send" href="' + waURL() + '" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a>' +
     '<button class="btn ghost" type="button" id="finish">Ya lo envié</button>' +
     '<button class="lnk center" type="button" id="edit-order">Volver a editar el pedido</button>';
@@ -1086,13 +1081,13 @@ document.addEventListener("click", function (e) {
   else if (ds.menucat) { closeMenu(); setCat(ds.menucat); window.scrollTo(0, 0); }
   else if (ds.grp) { state.grp = ds.grp; state.shown = PAGE; renderChips(); renderGrid(); }
   else if (ds.open) { openDetail(ds.open); }
+  else if (ds.pdimg) { setPdImg(ds.pdimg, t); }
   else if (ds.add) { addProduct(ds.add); }
   else if (ds.inc) { change(ds.inc, 1); }
   else if (ds.dec) { change(ds.dec, -1); }
   else if (ds.rm) { change(ds.rm, -(cart[ds.rm] || 0)); }
   else if (ds.shiptog !== undefined) { ship.open = !ship.open; renderShipPanel(); }
   else if (ds.cpchange !== undefined) { ship.editing = true; ship.cpErr = ""; refreshShip(); var ci = document.querySelector(".cpin"); if (ci) ci.focus(); }
-  else if (ds.pay) { co.d.pago = ds.pay; $("m-pay").hidden = true; renderPayRegion(); }
   else if (ds.copy !== undefined) { copyAlias(t); }
   else if (ds.edit) { goStep(2, ds.edit === "ship" ? "co-ship" : ds.edit === "who" ? (co.d.otra ? "f-rNombre" : "f-nombre") : "f-" + ds.edit); }
   else if (t.id === "more-btn") { state.shown += PAGE; renderGrid(); }
@@ -1105,8 +1100,6 @@ document.addEventListener("click", function (e) {
   else if (t.id === "open-search") { if ($("searchrow").hidden) openSearch(); else closeSearch(); }
   else if (t.id === "close-search") { closeSearch(); $("open-search").focus(); }
   else if (t.id === "start") {
-    var sub = subtotal();
-    if (sub < MIN_COMPRA) { ship.minErr = true; renderFoot(); return; }
     if (!ship.method) { ship.open = true; ship.attempt = true; renderShipPanel(); var s = $("d-ship"); if (s && s.scrollIntoView) s.scrollIntoView({ block: "center" }); return; }
     openCheckout();
   }
@@ -1124,12 +1117,11 @@ document.addEventListener("click", function (e) {
     if ($("note-p")) { $("note-p").textContent = co.d.nota; $("note-btn").textContent = co.d.nota ? "Editar" : "Agregar"; }
   }
   else if (t.id === "place") {
-    if (!co.d.pago) { $("m-pay").hidden = false; return; }
     co.orderId = "LU-" + Date.now().toString(36).slice(-5).toUpperCase();
     goStep(4);
   }
   else if (t.id === "edit-order") { goStep(3); }
-  else if (t.id === "finish") { cart = {}; saveCart(); co.d.pago = null; co.d.nota = ""; ship.method = null; ship.open = false; closeCheckout(false); renderCart(); renderGrid(); window.scrollTo(0, 0); }
+  else if (t.id === "finish") { cart = {}; saveCart(); co.d.pago = "transferencia"; co.d.nota = ""; ship.method = null; ship.open = false; closeCheckout(false); renderCart(); renderGrid(); window.scrollTo(0, 0); }
 });
 
 document.addEventListener("change", function (e) {
@@ -1195,7 +1187,6 @@ window.addEventListener("hashchange", function () {
   var h = location.hash.replace("#", "");
   if (h && (h === "todo" || CATS.some(function (c) { return c.id === h; }))) state.cat = h;
   $("disp-top").innerHTML = dispHTML();
-  $("exbar").hidden = !PRECIOS_DE_EJEMPLO;
   renderCats(); renderChips(); renderGrid(); renderCart();
   var pm = h.match(/^p-(\d+)$/);
   if (pm && BYID[pm[1]]) openDetail(+pm[1], true);
