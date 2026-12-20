@@ -369,6 +369,18 @@ footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; g
 .pd-th { flex: none; width: 64px; height: 80px; padding: 0; border: 1px solid var(--line); background: var(--surface); position: relative; cursor: pointer; }
 .pd-th img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pd-th.on { border: 2px solid var(--fg); }
+.pd-mat { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 14px 0; }
+.pd-mat summary { cursor: pointer; padding: 14px 0; font-size: 18px; font-weight: 500; list-style: none; display: flex; justify-content: space-between; gap: 10px; }
+.pd-mat summary::-webkit-details-marker { display: none; }
+.pd-mat summary::after { content: "+"; font-size: 22px; line-height: 1; }
+.pd-mat[open] summary::after { content: "–"; }
+.mt-wrap { overflow-x: auto; padding-bottom: 14px; }
+.mt { border-collapse: collapse; font-size: 15px; line-height: 1.35; min-width: 520px; width: 100%; }
+.mt th, .mt td { border-bottom: 1px solid var(--line); padding: 9px 8px; text-align: left; vertical-align: top; }
+.mt thead th { font-weight: 600; }
+.mt tbody th { font-weight: 500; width: 30%; }
+.mt .me { background: var(--band); }
+.mt small { display: block; font-size: 12px; font-weight: 400; color: var(--accent); }
 .pd-desc h3 { font-size: 15px; letter-spacing: .12em; text-transform: uppercase; font-weight: 500; margin: 0 0 6px; }
 .pd-desc p { font-size: 18px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
@@ -742,9 +754,32 @@ function pdHTML(p) {
     '<h2 class="pd-name">' + esc(p.name) + "</h2>" +
     '<p class="pd-price">' + money(p.price) + "</p>" +
     (p.opts ? optSelect(p, "pd-sel") : "") +
+    matHTML(p) +
     (p.desc ? '<div class="pd-desc"><h3>Descripción</h3><p>' + esc(p.desc) + "</p></div>" : "") +
     '<dl class="pd-dl">' + rows.map(function (r) { return "<div><dt>" + r[0] + "</dt><dd>" + esc(r[1]) + "</dd></div>"; }).join("") + "</dl>" +
     dispHTML() + "</div>";
+}
+var MAT_COLS = ["Acero", "Cobre Enchapado", "Fantasía"];
+var MAT_ROWS = [
+  ["💧 ¿Se puede mojar?", "Sí, diariamente", "No de forma frecuente", "No"],
+  ["⏱️ ¿Cuánto dura?", "Muchísimo", "Con cuidados, entre 10-12 meses", "Con cuidados, entre 6-8 meses"],
+  ["🩶 ¿Es apto para piel sensible?", "Sí, siempre", "En la mayoría de los casos", "No recomendado"],
+  ["🎀 ¿Cómo son los diseños?", "Clásicos + Trendy", "Muchísima variedad", "Lo último en tendencia"],
+  ["👗 ¿Para qué es ideal?", "Todos los días", "Looks especiales", "Combinar y divertirse"],
+  ["💅 ¿Requiere cuidados?", "Mínimos", "Un poquito de amor", "Con cariño extra"]
+];
+function matHTML(p) {
+  if (["aros", "anillos", "collares", "pulseras"].indexOf(p.cat) < 0) return "";
+  var mine = /acero/i.test(p.mat) || p.group === "Acero quirúrgico" ? 0 : /cobre/i.test(p.mat) ? 1 : p.group === "Fantasía" ? 2 : -1;
+  var h = '<details class="pd-mat"><summary>¿Cuál es la diferencia entre materiales?</summary><div class="mt-wrap"><table class="mt"><thead><tr><th></th>';
+  MAT_COLS.forEach(function (c, i) { h += '<th' + (i === mine ? ' class="me"' : "") + ">" + c + (i === mine ? "<small>este producto</small>" : "") + "</th>"; });
+  h += "</tr></thead><tbody>";
+  MAT_ROWS.forEach(function (r) {
+    h += "<tr><th scope=\"row\">" + r[0] + "</th>";
+    for (var i = 1; i < 4; i++) h += "<td" + (i - 1 === mine ? ' class="me"' : "") + ">" + r[i] + "</td>";
+    h += "</tr>";
+  });
+  return h + "</tbody></table></div></details>";
 }
 function setPdImg(url, btn) {
   var box = document.querySelector(".pdpic"), im = box.querySelector("img[data-foto]");
